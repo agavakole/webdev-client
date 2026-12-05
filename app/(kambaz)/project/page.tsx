@@ -1,3 +1,5 @@
+import Link from "next/link";
+
 export default function ProjectInformation() {
   return (
     <main className="min-h-screen bg-neutral-50 px-6 py-12">
