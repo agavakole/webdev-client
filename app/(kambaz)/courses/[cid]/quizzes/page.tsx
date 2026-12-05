@@ -130,7 +130,7 @@ export default function Quizzes() {
     if (!quiz) return;
     try {
       const submitted = await api.submitAttempt(quiz._id, quiz.questions.map((q) => ({ questionId: q._id, answer: q.type === "MULTIPLE_CHOICE" && q.choiceOrder && answers[q._id] !== undefined ? String(q.choiceOrder[Number(answers[q._id])]) : answers[q._id] || "" })), accessCode);
-      setResult(submitted); setAttempts([submitted]); setAttemptsUsed(attemptsUsed + 1); setView("result"); setError("");
+      setResult(submitted); setAttempts([submitted]); setAttemptsUsed(attemptsUsed + 1); setLastScores({ ...lastScores, [quiz._id]: submitted }); setView("result"); setError("");
     } catch (e) {
       const problem = e as { response?: { data?: { message?: string } } };
       setError(problem.response?.data?.message || "Unable to submit quiz.");
