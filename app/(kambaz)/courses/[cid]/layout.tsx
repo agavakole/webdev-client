@@ -6,7 +6,7 @@ import CourseNavigation from "./Navigation";
 import { FaAlignJustify } from "react-icons/fa6";
 import Breadcrumb from "./Breadcrumb";
 import { useCoursesStore } from "../../store/coursesStore";
-import { useEnrollmentsStore } from "../../store/enrollmentsStore";
+import * as coursesClient from "../../courses/client";
 import { useAccountContext } from "../../account/AccountContext";
 
 export default function CoursesLayout({
@@ -20,25 +20,41 @@ export default function CoursesLayout({
   const courseId = typeof cid === "string" ? cid : "";
 
   const courses = useCoursesStore((state) => state.courses);
-  const enrollments = useEnrollmentsStore((state) => state.enrollments);
+  const setCourses = useCoursesStore((state) => state.setCourses);
   const { currentUser } = useAccountContext();
+  const [coursesLoaded, setCoursesLoaded] = useState(false);
 
   const course = courses.find((c) => c._id === courseId);
 
-  const isEnrolled = enrollments.some(
-    (enrollment) =>
-      enrollment.user === currentUser?._id && enrollment.course === courseId,
-  );
+  const isEnrolled = courses.some((item) => item._id === courseId);
 
   const [showCourseNav, setShowCourseNav] = useState(true);
 
   useEffect(() => {
-    if (!currentUser || !isEnrolled) {
+    const loadCourses = async () => {
+      if (!currentUser) {
+        setCourses([]);
+        setCoursesLoaded(true);
+        return;
+      }
+      try {
+        setCourses(await coursesClient.findMyCourses());
+      } catch {
+        setCourses([]);
+      } finally {
+        setCoursesLoaded(true);
+      }
+    };
+    loadCourses();
+  }, [currentUser, setCourses]);
+
+  useEffect(() => {
+    if (coursesLoaded && (!currentUser || !isEnrolled)) {
       router.replace("/dashboard");
     }
-  }, [currentUser, isEnrolled, router]);
+  }, [coursesLoaded, currentUser, isEnrolled, router]);
 
-  if (!currentUser || !isEnrolled) {
+  if (!coursesLoaded || !currentUser || !isEnrolled) {
     return null;
   }
 
