@@ -9,12 +9,14 @@ export default function AssignmentItem({
   title,
   details,
   onDelete,
+  canEdit = true,
 }: {
   cid: string;
   aid: string;
   title: string;
   details: string;
   onDelete: () => void;
+  canEdit?: boolean;
 }) {
 
   const removeAssignment = () => {
@@ -32,25 +34,12 @@ export default function AssignmentItem({
       <FaFileAlt className="mt-1 shrink-0 text-xl text-green-700" />
 
       <div className="flex-1">
-        <Link
-          href={`/courses/${cid}/assignments/${aid}`}
-          className="wd-assignment-link font-semibold text-neutral-900 no-underline"
-        >
-          {title}
-        </Link>
+        {canEdit ? <Link href={`/courses/${cid}/assignments/${aid}`} className="wd-assignment-link font-semibold text-neutral-900 no-underline">{title}</Link> : <span className="font-semibold">{title}</span>}
 
         <div className="mt-1 text-sm text-neutral-600">{details}</div>
       </div>
 
-      <button
-        type="button"
-        onClick={removeAssignment}
-        className="text-red-600"
-        aria-label="Delete assignment"
-        title="Delete assignment"
-      >
-        <FaTrash />
-      </button>
+      {canEdit && <button type="button" onClick={removeAssignment} className="text-red-600" aria-label="Delete assignment" title="Delete assignment"><FaTrash /></button>}
     </li>
   );
 }
