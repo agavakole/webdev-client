@@ -77,20 +77,7 @@ export default function Profile() {
         className="mb-2 w-full rounded border border-neutral-300 px-3 py-1.5"
       />
 
-      <select
-        value={profile.role}
-        onChange={(e) =>
-          setProfile({ ...profile, role: e.target.value as User["role"] })
-        }
-        id="wd-role"
-        className="mb-2 w-full rounded border border-neutral-300 px-3 py-1.5"
-      >
-        <option value="USER">User</option>
-        <option value="ADMIN">Admin</option>
-        <option value="FACULTY">Faculty</option>
-        <option value="STUDENT">Student</option>
-        <option value="TA">TA</option>
-      </select>
+      <p className="mb-2 rounded border bg-neutral-50 px-3 py-2">Role: {profile.role}</p>
 
       <button
         type="button"
