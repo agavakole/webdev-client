@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import { useAccountContext } from "../../../account/AccountContext";
 import * as api from "../../../courses/quizzes/client";
@@ -20,6 +20,8 @@ export default function Quizzes() {
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [questionIndex, setQuestionIndex] = useState(0);
   const [remainingSeconds, setRemainingSeconds] = useState<number | null>(null);
+  const [webcamStream, setWebcamStream] = useState<MediaStream | null>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
   const [accessCode, setAccessCode] = useState("");
   const [attempts, setAttempts] = useState<QuizAttempt[]>([]);
   const [lastScores, setLastScores] = useState<Record<string, QuizAttempt>>({});
@@ -76,6 +78,15 @@ export default function Quizzes() {
       const max = quiz.multipleAttempts ? quiz.allowedAttempts : 1;
       setAttempts(savedAttempts);
       if (savedAttempts.length >= max) { setError("You have used all available attempts."); return; }
+      if (quiz.webcamRequired) {
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+          setWebcamStream(stream);
+        } catch {
+          setError("This quiz requires webcam access. Allow camera access to continue.");
+          return;
+        }
+      }
       setAnswers({}); setQuestionIndex(0); setRemainingSeconds(quiz.timeLimit * 60); setAccessCode(""); setView("take"); setError("");
     } catch { setError("Unable to start quiz."); }
   };
@@ -114,6 +125,14 @@ export default function Quizzes() {
       setError(problem.response?.data?.message || "Unable to submit quiz.");
     }
   };
+  useEffect(() => {
+    if (videoRef.current && webcamStream) videoRef.current.srcObject = webcamStream;
+    if (view !== "take" && webcamStream) {
+      webcamStream.getTracks().forEach((track) => track.stop());
+      setWebcamStream(null);
+    }
+  }, [webcamStream, view]);
+
   useEffect(() => {
     if (view !== "take" || remainingSeconds === null) return;
     if (remainingSeconds <= 0) {
@@ -167,7 +186,7 @@ export default function Quizzes() {
           </div></div>)}</div>}
       <div className="mt-5 flex justify-end gap-2 border-t pt-4"><button onClick={() => setView("list")} className="rounded border px-4 py-2">Cancel</button><button onClick={() => save(false)} className="rounded border px-4 py-2">Save</button><button onClick={() => save(true)} className="rounded bg-red-600 px-4 py-2 text-white">Save and Publish</button></div>
     </section>}
-    {(view === "take" || view === "preview") && quiz && <section className="rounded border p-5"><h3 className="mb-2 text-xl font-semibold">{quiz.title}</h3><p className="mb-4 text-sm text-neutral-600">{view === "take" && remainingSeconds !== null ? `Time remaining: ${Math.floor(remainingSeconds / 60)}:${String(remainingSeconds % 60).padStart(2, "0")}` : `${quiz.timeLimit} minutes`} · {points} points</p>{quiz.requiresAccessCode && !faculty && <label className="mb-4 block">Access Code<input value={accessCode} onChange={e => setAccessCode(e.target.value)} className="mt-1 block rounded border p-2" /></label>}{(quiz.oneQuestionAtATime && view === "take" ? quiz.questions.filter((_, index) => index === questionIndex) : quiz.questions).map((q) => <div key={q._id} className="mb-5 border-b pb-4"><p className="font-semibold">{quiz.questions.indexOf(q) + 1}. {q.title} ({q.points} pts)</p><p className="mb-3">{q.question}</p>{q.type === "MULTIPLE_CHOICE" && (q.choices || []).map((choice, n) => <label key={n} className="mb-2 flex gap-2"><input type="radio" name={q._id} disabled={quiz.lockQuestionsAfterAnswering && answers[q._id] !== undefined} checked={answers[q._id] === String(n)} onChange={() => setAnswers({ ...answers, [q._id]: String(n) })} />{choice}</label>)}{q.type === "TRUE_FALSE" && ["true","false"].map(v => <label key={v} className="mr-4"><input type="radio" name={q._id} disabled={quiz.lockQuestionsAfterAnswering && answers[q._id] !== undefined} checked={answers[q._id] === v} onChange={() => setAnswers({ ...answers, [q._id]: v })} /> {v}</label>)}{q.type === "FILL_BLANK" && <input value={answers[q._id] || ""} disabled={quiz.lockQuestionsAfterAnswering && answers[q._id] !== undefined} onChange={e => setAnswers({ ...answers, [q._id]: e.target.value })} className="w-full rounded border p-2" />}</div>)}<div className="mb-4 flex justify-between">{quiz.oneQuestionAtATime && view === "take" ? <><button disabled={questionIndex === 0} onClick={() => setQuestionIndex(questionIndex - 1)} className="rounded border px-3 py-2 disabled:opacity-40">Previous</button><span>Question {questionIndex + 1} of {quiz.questions.length}</span><button disabled={questionIndex >= quiz.questions.length - 1} onClick={() => setQuestionIndex(questionIndex + 1)} className="rounded border px-3 py-2 disabled:opacity-40">Next</button></> : <span />}</div><div className="flex justify-end gap-2"><button onClick={() => { setRemainingSeconds(null); setView("details"); }} className="rounded border px-4 py-2">Cancel</button><button onClick={faculty ? previewSubmit : submit} className="rounded bg-red-600 px-4 py-2 text-white">{faculty ? "Preview Score" : "Submit Quiz"}</button></div></section>}
+    {(view === "take" || view === "preview") && quiz && <section className="rounded border p-5"><h3 className="mb-2 text-xl font-semibold">{quiz.title}</h3>{view === "take" && quiz.webcamRequired && <video ref={videoRef} autoPlay muted playsInline className="mb-4 w-48 rounded border" />}<p className="mb-4 text-sm text-neutral-600">{view === "take" && remainingSeconds !== null ? `Time remaining: ${Math.floor(remainingSeconds / 60)}:${String(remainingSeconds % 60).padStart(2, "0")}` : `${quiz.timeLimit} minutes`} · {points} points</p>{quiz.requiresAccessCode && !faculty && <label className="mb-4 block">Access Code<input value={accessCode} onChange={e => setAccessCode(e.target.value)} className="mt-1 block rounded border p-2" /></label>}{(quiz.oneQuestionAtATime && view === "take" ? quiz.questions.filter((_, index) => index === questionIndex) : quiz.questions).map((q) => <div key={q._id} className="mb-5 border-b pb-4"><p className="font-semibold">{quiz.questions.indexOf(q) + 1}. {q.title} ({q.points} pts)</p><p className="mb-3">{q.question}</p>{q.type === "MULTIPLE_CHOICE" && (q.choices || []).map((choice, n) => <label key={n} className="mb-2 flex gap-2"><input type="radio" name={q._id} disabled={quiz.lockQuestionsAfterAnswering && answers[q._id] !== undefined} checked={answers[q._id] === String(n)} onChange={() => setAnswers({ ...answers, [q._id]: String(n) })} />{choice}</label>)}{q.type === "TRUE_FALSE" && ["true","false"].map(v => <label key={v} className="mr-4"><input type="radio" name={q._id} disabled={quiz.lockQuestionsAfterAnswering && answers[q._id] !== undefined} checked={answers[q._id] === v} onChange={() => setAnswers({ ...answers, [q._id]: v })} /> {v}</label>)}{q.type === "FILL_BLANK" && <input value={answers[q._id] || ""} disabled={quiz.lockQuestionsAfterAnswering && answers[q._id] !== undefined} onChange={e => setAnswers({ ...answers, [q._id]: e.target.value })} className="w-full rounded border p-2" />}</div>)}<div className="mb-4 flex justify-between">{quiz.oneQuestionAtATime && view === "take" ? <><button disabled={questionIndex === 0} onClick={() => setQuestionIndex(questionIndex - 1)} className="rounded border px-3 py-2 disabled:opacity-40">Previous</button><span>Question {questionIndex + 1} of {quiz.questions.length}</span><button disabled={questionIndex >= quiz.questions.length - 1} onClick={() => setQuestionIndex(questionIndex + 1)} className="rounded border px-3 py-2 disabled:opacity-40">Next</button></> : <span />}</div><div className="flex justify-end gap-2"><button onClick={() => { setRemainingSeconds(null); setView("details"); }} className="rounded border px-4 py-2">Cancel</button><button onClick={faculty ? previewSubmit : submit} className="rounded bg-red-600 px-4 py-2 text-white">{faculty ? "Preview Score" : "Submit Quiz"}</button></div></section>}
     {view === "result" && quiz && result && <section className="rounded border p-5"><h3 className="text-xl font-semibold">Quiz Results</h3><p className="my-3 text-2xl font-bold">{result.score} / {result.pointsPossible}</p>{quiz.questions.map((q,i) => { const a = result.answers.find(x => x.questionId === q._id); return <div key={q._id} className="mb-3 rounded border p-3"><strong>{i + 1}. {q.title}</strong><p className={a?.correct ? "text-green-700" : "text-red-700"}>{result.showCorrectAnswers ? (a?.correct ? "✓ Correct" : "✗ Incorrect") : "Answer submitted"} · Your answer: {a?.answer || "No answer"}</p></div>; })}<button onClick={() => setView("details")} className="mt-3 rounded border px-4 py-2">Back to Quiz</button></section>}
   </div>;
 }
