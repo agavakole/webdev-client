@@ -25,6 +25,7 @@ export default function Quizzes() {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [accessCode, setAccessCode] = useState("");
   const [attempts, setAttempts] = useState<QuizAttempt[]>([]);
+  const [attemptsUsed, setAttemptsUsed] = useState(0);
   const [lastScores, setLastScores] = useState<Record<string, QuizAttempt>>({});
   const [result, setResult] = useState<QuizAttempt | null>(null);
   const [error, setError] = useState("");
@@ -36,7 +37,7 @@ export default function Quizzes() {
       if (currentUser?.role === "STUDENT") {
         const scores = await Promise.all(items.map(async (item) => {
           const saved = await api.findAttempts(item._id);
-          return [item._id, saved[0]] as const;
+          return [item._id, saved.lastAttempt] as const;
         }));
         const latest: Record<string, QuizAttempt> = {};
         scores.forEach(([quizId, saved]) => { if (saved) latest[quizId] = saved; });
@@ -51,7 +52,9 @@ export default function Quizzes() {
   const open = async (item: Quiz) => {
     try {
       setQuiz(await api.findQuiz(item._id));
-      setAttempts(faculty ? [] : await api.findAttempts(item._id));
+      const savedAttempts = faculty ? null : await api.findAttempts(item._id);
+      setAttempts(savedAttempts?.lastAttempt ? [savedAttempts.lastAttempt] : []);
+      setAttemptsUsed(savedAttempts?.attemptsUsed || 0);
       setView("details"); setError("");
     } catch { setError("Unable to open quiz."); }
   };
@@ -83,8 +86,9 @@ export default function Quizzes() {
     try {
       const savedAttempts = await api.findAttempts(quiz._id);
       const max = quiz.multipleAttempts ? quiz.allowedAttempts : 1;
-      setAttempts(savedAttempts);
-      if (savedAttempts.length >= max) { setError("You have used all available attempts."); return; }
+      setAttempts(savedAttempts.lastAttempt ? [savedAttempts.lastAttempt] : []);
+      setAttemptsUsed(savedAttempts.attemptsUsed);
+      if (savedAttempts.attemptsUsed >= max) { setError("You have used all available attempts."); return; }
       if (quiz.webcamRequired) {
         try {
           const stream = await navigator.mediaDevices.getUserMedia({ video: true });
@@ -126,7 +130,7 @@ export default function Quizzes() {
     if (!quiz) return;
     try {
       const submitted = await api.submitAttempt(quiz._id, quiz.questions.map((q) => ({ questionId: q._id, answer: q.type === "MULTIPLE_CHOICE" && q.choiceOrder && answers[q._id] !== undefined ? String(q.choiceOrder[Number(answers[q._id])]) : answers[q._id] || "" })), accessCode);
-      setResult(submitted); setAttempts([submitted, ...attempts]); setView("result"); setError("");
+      setResult(submitted); setAttempts([submitted]); setAttemptsUsed(attemptsUsed + 1); setView("result"); setError("");
     } catch (e) {
       const problem = e as { response?: { data?: { message?: string } } };
       setError(problem.response?.data?.message || "Unable to submit quiz.");
@@ -165,7 +169,7 @@ export default function Quizzes() {
       {faculty && <label className="mb-3 block text-right text-sm">Sort by <select value={sort} onChange={e => setSort(e.target.value)} className="rounded border p-2"><option value="title">Name</option><option value="dueDate">Due date</option><option value="availableDate">Available date</option></select></label>}
       {sorted.length === 0 ? <div className="rounded border border-dashed p-8 text-center text-neutral-600">{faculty ? "No quizzes yet. Click + Quiz to add one." : "There are no published quizzes."}</div> : <div className="divide-y rounded border">{sorted.map(item => <div key={item._id} className="flex flex-wrap items-center justify-between gap-3 p-4"><div><button onClick={() => open(item)} className="font-semibold text-blue-700 hover:underline">{item.title}</button><p className="text-sm text-neutral-600">{availability(item)} · Due {dateText(item.dueDate)} · {item.points} pts · {item.questions.length} questions</p></div><div className="flex flex-wrap items-center gap-2">{faculty ? <div className="relative"><span className="mr-2 text-sm">{item.published ? "✅ Published" : "🚫 Unpublished"}</span><button aria-label="Quiz options" onClick={() => setMenuQuizId(menuQuizId === item._id ? "" : item._id)} className="rounded border px-3 py-1">⋮</button>{menuQuizId === item._id && <div className="absolute right-0 z-10 mt-1 min-w-36 rounded border bg-white p-1 shadow"><button onClick={() => edit(item)} className="block w-full px-3 py-2 text-left text-sm hover:bg-neutral-100">Edit</button><button onClick={() => { togglePublish(item); setMenuQuizId(""); }} className="block w-full px-3 py-2 text-left text-sm hover:bg-neutral-100">{item.published ? "Unpublish" : "Publish"}</button><button onClick={() => { remove(item._id); setMenuQuizId(""); }} className="block w-full px-3 py-2 text-left text-sm text-red-700 hover:bg-neutral-100">Delete</button></div>}</div> : <span className="text-sm">Last score: {lastScores[item._id] ? lastScores[item._id].score + "/" + lastScores[item._id].pointsPossible : "—"}</span>}</div></div>)}</div>}
     </>}
-    {view === "details" && quiz && <section className="rounded border p-5"><div className="mb-4 flex justify-between"><h3 className="text-xl font-semibold">{quiz.title}</h3><button onClick={() => setView("list")} className="rounded border px-3 py-2">Back</button></div><div className="grid gap-3 sm:grid-cols-2">{[["Quiz Type", quiz.quizType],["Points", String(quiz.points)],["Assignment Group", quiz.assignmentGroup],["Time Limit", quiz.timeLimit + " minutes"],["Due date", dateText(quiz.dueDate)],["Available", dateText(quiz.availableDate)],["Until", dateText(quiz.untilDate)],["Shuffle Answers", quiz.shuffleAnswers ? "Yes" : "No"],["Multiple Attempts", quiz.multipleAttempts ? "Yes" : "No"]].map(([label, value]) => <div key={label}><p className="text-sm text-neutral-500">{label}</p><p>{value}</p></div>)}</div>{faculty ? <div className="mt-5 flex gap-2"><button onClick={() => { setView("preview"); setAnswers({}); }} className="rounded border px-4 py-2">Preview</button><button onClick={() => { setView("edit"); setTab("details"); }} className="rounded bg-blue-600 px-4 py-2 text-white">Edit</button></div> : <div className="mt-5"><p className="mb-3 text-sm">Attempts used: {attempts.length} / {quiz.multipleAttempts ? quiz.allowedAttempts : 1}</p><button disabled={availability(quiz) !== "Available" || attempts.length >= (quiz.multipleAttempts ? quiz.allowedAttempts : 1)} onClick={start} className="rounded bg-red-600 px-4 py-2 text-white disabled:opacity-40">Start Quiz</button>{attempts[0] && <button onClick={() => { setResult(attempts[0]); setView("result"); }} className="ml-2 rounded border px-4 py-2">View Last Grade</button>}</div>}</section>}
+    {view === "details" && quiz && <section className="rounded border p-5"><div className="mb-4 flex justify-between"><h3 className="text-xl font-semibold">{quiz.title}</h3><button onClick={() => setView("list")} className="rounded border px-3 py-2">Back</button></div><div className="grid gap-3 sm:grid-cols-2">{[["Quiz Type", quiz.quizType],["Points", String(quiz.points)],["Assignment Group", quiz.assignmentGroup],["Time Limit", quiz.timeLimit + " minutes"],["Due date", dateText(quiz.dueDate)],["Available", dateText(quiz.availableDate)],["Until", dateText(quiz.untilDate)],["Shuffle Answers", quiz.shuffleAnswers ? "Yes" : "No"],["Multiple Attempts", quiz.multipleAttempts ? "Yes" : "No"]].map(([label, value]) => <div key={label}><p className="text-sm text-neutral-500">{label}</p><p>{value}</p></div>)}</div>{faculty ? <div className="mt-5 flex gap-2"><button onClick={() => { setView("preview"); setAnswers({}); }} className="rounded border px-4 py-2">Preview</button><button onClick={() => { setView("edit"); setTab("details"); }} className="rounded bg-blue-600 px-4 py-2 text-white">Edit</button></div> : <div className="mt-5"><p className="mb-3 text-sm">Attempts used: {attemptsUsed} / {quiz.multipleAttempts ? quiz.allowedAttempts : 1}</p><button disabled={availability(quiz) !== "Available" || attemptsUsed >= (quiz.multipleAttempts ? quiz.allowedAttempts : 1)} onClick={start} className="rounded bg-red-600 px-4 py-2 text-white disabled:opacity-40">Start Quiz</button>{attempts[0] && <button onClick={() => { setResult(attempts[0]); setView("result"); }} className="ml-2 rounded border px-4 py-2">View Last Grade</button>}</div>}</section>}
     {view === "edit" && quiz && <section className="rounded border p-5"><div className="mb-4 flex gap-4 border-b"><button onClick={() => setTab("details")} className={tab === "details" ? "border-b-2 border-red-600 pb-2 font-semibold" : "pb-2"}>Details</button><button onClick={() => setTab("questions")} className={tab === "questions" ? "border-b-2 border-red-600 pb-2 font-semibold" : "pb-2"}>Questions</button></div>
       {tab === "details" ? <div className="grid gap-3 sm:grid-cols-2">
         <label className="sm:col-span-2">Title<input value={quiz.title} onChange={e => setQuiz({ ...quiz, title: e.target.value })} className="mt-1 block w-full rounded border p-2" /></label>
