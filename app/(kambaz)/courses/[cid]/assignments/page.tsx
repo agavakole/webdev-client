@@ -6,11 +6,14 @@ import { FaPlus, FaSearch } from "react-icons/fa";
 import AssignmentItem from "./AssignmentItem";
 import { useAssignmentsStore } from "../../../store/assignmentsStore";
 import * as client from "../../assignments/client";
+import { useAccountContext } from "../../../account/AccountContext";
 
 export default function Assignments() {
   const { cid } = useParams<{ cid: string }>();
   const router = useRouter();
 
+  const { currentUser } = useAccountContext();
+  const canEdit = currentUser?.role === "FACULTY";
   const assignments = useAssignmentsStore((state) => state.assignments);
   const setAssignments = useAssignmentsStore((state) => state.setAssignments);
   const deleteAssignment = useAssignmentsStore((state) => state.deleteAssignment);
@@ -45,7 +48,7 @@ export default function Assignments() {
           />
         </div>
 
-        <div className="flex gap-2">
+        {canEdit && <div className="flex gap-2">
           <button
             id="wd-add-assignment-group"
             type="button"
@@ -62,7 +65,7 @@ export default function Assignments() {
           >
             <FaPlus /> Assignment
           </button>
-        </div>
+        </div>}
       </div>
 
       <h3
@@ -82,6 +85,7 @@ export default function Assignments() {
         {courseAssignments.map((assignment) => (
           <AssignmentItem
             key={assignment._id}
+            canEdit={canEdit}
             cid={cid}
             aid={assignment._id}
             title={assignment.title}
