@@ -63,7 +63,7 @@ export default function Dashboard() {
     </section>}
     <h2 id="wd-dashboard-published" className="mb-3 text-xl font-semibold">{currentUser?.role === "FACULTY" ? "My Courses" : "Enrolled Courses"} ({courses.length})</h2>
     <div id="wd-dashboard-courses" className="grid grid-cols-1 gap-8 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
-      {courses.map(item => <CourseCard key={item._id} course={item} onEdit={() => setCourse(item)} onDelete={() => onDeleteCourse(item._id)} />)}
+      {courses.map(item => <CourseCard key={item._id} course={item} onEdit={() => setCourse(item)} onDelete={() => onDeleteCourse(item._id)} showControls={currentUser?.role === "FACULTY"} />)}
     </div>
   </div>;
 }
