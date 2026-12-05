@@ -92,7 +92,7 @@ export default function Quizzes() {
   const submit = async () => {
     if (!quiz) return;
     try {
-      const submitted = await api.submitAttempt(quiz._id, quiz.questions.map((q) => ({ questionId: q._id, answer: answers[q._id] || "" })), accessCode);
+      const submitted = await api.submitAttempt(quiz._id, quiz.questions.map((q) => ({ questionId: q._id, answer: q.type === "MULTIPLE_CHOICE" && q.choiceOrder ? String(q.choiceOrder[Number(answers[q._id] || 0)]) : answers[q._id] || "" })), accessCode);
       setResult(submitted); setAttempts([submitted, ...attempts]); setView("result"); setError("");
     } catch (e) {
       const problem = e as { response?: { data?: { message?: string } } };
