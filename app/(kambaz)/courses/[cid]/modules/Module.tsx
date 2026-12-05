@@ -10,16 +10,18 @@ export default function Module({
   children,
   onRemove,
   onUpdate,
+  canEdit = true,
 }: {
   module: CourseModule;
   children?: ReactNode;
   onRemove: () => void;
   onUpdate: (module: CourseModule) => void;
+  canEdit?: boolean;
 }) {
   return (
     <li className="wd-module mb-5 overflow-hidden border border-neutral-400 p-0">
       <div className="wd-title flex items-center justify-between bg-neutral-200 p-3">
-        {module.editing ? (
+        {canEdit && module.editing ? (
           <input
             defaultValue={module.name}
             className="rounded border border-neutral-300 px-2 py-1"
@@ -40,7 +42,7 @@ export default function Module({
 
         <div className="flex items-center gap-3">
           <GreenCheckmark />
-          <ModuleControlButtons moduleId={module._id} onRemove={onRemove} />
+          {canEdit && <ModuleControlButtons moduleId={module._id} onRemove={onRemove} />}
         </div>
       </div>
 
