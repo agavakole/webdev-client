@@ -1,3 +1,124 @@
+"use client";
+import { useEffect, useState } from "react";
+import { useParams } from "next/navigation";
+import { useAccountContext } from "../../../account/AccountContext";
+import * as api from "../../../courses/quizzes/client";
+import type { Quiz, QuizQuestion, QuizAttempt } from "../../../courses/quizzes/client";
+
+const blankQuestion = (): QuizQuestion => ({ _id: crypto.randomUUID(), type: "MULTIPLE_CHOICE", title: "Question", question: "", points: 1, choices: ["", "", "", ""], correctAnswer: "0", acceptableAnswers: [""] });
+const dateText = (value: string) => value ? new Date(value).toLocaleString() : "Not set";
+
 export default function Quizzes() {
-  return <h2 id="wd-quizzes">Quizzes</h2>;
+  const { cid } = useParams<{ cid: string }>();
+  const { currentUser } = useAccountContext();
+  const faculty = currentUser?.role === "FACULTY";
+  const [quizzes, setQuizzes] = useState<Quiz[]>([]);
+  const [quiz, setQuiz] = useState<Quiz | null>(null);
+  const [view, setView] = useState("list");
+  const [tab, setTab] = useState("details");
+  const [sort, setSort] = useState("title");
+  const [answers, setAnswers] = useState<Record<string, string>>({});
+  const [accessCode, setAccessCode] = useState("");
+  const [attempts, setAttempts] = useState<QuizAttempt[]>([]);
+  const [result, setResult] = useState<QuizAttempt | null>(null);
+  const [error, setError] = useState("");
+
+  const load = async () => {
+    try { setQuizzes(await api.findQuizzesForCourse(cid)); }
+    catch { setError("Unable to load quizzes. Please sign in again."); }
+  };
+  useEffect(() => { load(); }, [cid]);
+
+  const points = (quiz?.questions || []).reduce((sum, question) => sum + Number(question.points || 0), 0);
+  const sorted = [...quizzes].sort((a, b) => sort === "dueDate" ? (a.dueDate || "").localeCompare(b.dueDate || "") : sort === "availableDate" ? (a.availableDate || "").localeCompare(b.availableDate || "") : a.title.localeCompare(b.title));
+  const open = async (item: Quiz) => {
+    try {
+      setQuiz(await api.findQuiz(item._id));
+      setAttempts(faculty ? [] : await api.findAttempts(item._id));
+      setView("details"); setError("");
+    } catch { setError("Unable to open quiz."); }
+  };
+  const create = async () => {
+    try { const created = await api.createQuiz(cid); await load(); setQuiz(created); setTab("details"); setView("edit"); }
+    catch { setError("Only faculty can create quizzes."); }
+  };
+  const save = async (publish = false) => {
+    if (!quiz) return;
+    try {
+      let saved = await api.updateQuiz({ ...quiz, points });
+      if (publish && !saved.published) saved = await api.publishQuiz(saved._id);
+      setQuiz(saved); await load(); setView(publish ? "list" : "details");
+    } catch { setError("Unable to save quiz."); }
+  };
+  const togglePublish = async (item: Quiz) => { try { await api.publishQuiz(item._id); await load(); } catch { setError("Unable to update publication."); } };
+  const remove = async (id: string) => { if (!window.confirm("Delete this quiz?")) return; try { await api.deleteQuiz(id); await load(); } catch { setError("Unable to delete quiz."); } };
+  const changeQuestion = (id: string, changes: Partial<QuizQuestion>) => {
+    if (quiz) setQuiz({ ...quiz, questions: quiz.questions.map((item) => item._id === id ? { ...item, ...changes } : item) });
+  };
+  const start = async () => {
+    if (!quiz) return;
+    try {
+      const savedAttempts = await api.findAttempts(quiz._id);
+      const max = quiz.multipleAttempts ? quiz.allowedAttempts : 1;
+      setAttempts(savedAttempts);
+      if (savedAttempts.length >= max) { setError("You have used all available attempts."); return; }
+      setAnswers({}); setAccessCode(""); setView("take"); setError("");
+    } catch { setError("Unable to start quiz."); }
+  };
+  const submit = async () => {
+    if (!quiz) return;
+    try {
+      const submitted = await api.submitAttempt(quiz._id, quiz.questions.map((q) => ({ questionId: q._id, answer: answers[q._id] || "" })), accessCode);
+      setResult(submitted); setAttempts([submitted, ...attempts]); setView("result"); setError("");
+    } catch (e) {
+      const problem = e as { response?: { data?: { message?: string } } };
+      setError(problem.response?.data?.message || "Unable to submit quiz.");
+    }
+  };
+  const availability = (item: Quiz) => {
+    const now = new Date();
+    if (item.availableDate && now < new Date(item.availableDate)) return "Not available until " + dateText(item.availableDate);
+    if (item.untilDate && now > new Date(item.untilDate)) return "Closed";
+    return "Available";
+  };
+
+  if (!currentUser) return <p>Please sign in to view quizzes.</p>;
+  return <div id="wd-quizzes" className="max-w-5xl">
+    <div className="mb-4 flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-2xl font-semibold">Quizzes</h2><p className="text-sm text-neutral-600">Course assessments</p></div>{view === "list" && faculty && <button onClick={create} className="rounded bg-red-600 px-4 py-2 text-white">+ Quiz</button>}</div>
+    {error && <p role="alert" className="mb-3 rounded bg-red-50 p-3 text-red-700">{error}</p>}
+    {view === "list" && <>
+      {faculty && <label className="mb-3 block text-right text-sm">Sort by <select value={sort} onChange={e => setSort(e.target.value)} className="rounded border p-2"><option value="title">Name</option><option value="dueDate">Due date</option><option value="availableDate">Available date</option></select></label>}
+      {sorted.length === 0 ? <div className="rounded border border-dashed p-8 text-center text-neutral-600">{faculty ? "No quizzes yet. Click + Quiz to add one." : "There are no published quizzes."}</div> : <div className="divide-y rounded border">{sorted.map(item => <div key={item._id} className="flex flex-wrap items-center justify-between gap-3 p-4"><div><button onClick={() => open(item)} className="font-semibold text-blue-700 hover:underline">{item.title}</button><p className="text-sm text-neutral-600">{availability(item)} · Due {dateText(item.dueDate)} · {item.points} pts · {item.questions.length} questions</p></div><div className="flex flex-wrap items-center gap-2">{faculty ? <><span>{item.published ? "✅ Published" : "🚫 Unpublished"}</span><button onClick={() => togglePublish(item)} className="rounded border px-3 py-1 text-sm">{item.published ? "Unpublish" : "Publish"}</button><button onClick={() => remove(item._id)} className="rounded border px-3 py-1 text-sm text-red-700">Delete</button></> : <span className="text-sm">Last score: {attempts.find(a => a.quiz === item._id)?.score ?? "—"}</span>}</div></div>)}</div>}
+    </>}
+    {view === "details" && quiz && <section className="rounded border p-5"><div className="mb-4 flex justify-between"><h3 className="text-xl font-semibold">{quiz.title}</h3><button onClick={() => setView("list")} className="rounded border px-3 py-2">Back</button></div><div className="grid gap-3 sm:grid-cols-2">{[["Quiz Type", quiz.quizType],["Points", String(quiz.points)],["Assignment Group", quiz.assignmentGroup],["Time Limit", quiz.timeLimit + " minutes"],["Due date", dateText(quiz.dueDate)],["Available", dateText(quiz.availableDate)],["Until", dateText(quiz.untilDate)],["Shuffle Answers", quiz.shuffleAnswers ? "Yes" : "No"],["Multiple Attempts", quiz.multipleAttempts ? "Yes" : "No"]].map(([label, value]) => <div key={label}><p className="text-sm text-neutral-500">{label}</p><p>{value}</p></div>)}</div>{faculty ? <div className="mt-5 flex gap-2"><button onClick={() => { setView("preview"); setAnswers({}); }} className="rounded border px-4 py-2">Preview</button><button onClick={() => { setView("edit"); setTab("details"); }} className="rounded bg-blue-600 px-4 py-2 text-white">Edit</button></div> : <div className="mt-5"><p className="mb-3 text-sm">Attempts used: {attempts.length} / {quiz.multipleAttempts ? quiz.allowedAttempts : 1}</p><button disabled={availability(quiz) !== "Available" || attempts.length >= (quiz.multipleAttempts ? quiz.allowedAttempts : 1)} onClick={start} className="rounded bg-red-600 px-4 py-2 text-white disabled:opacity-40">Start Quiz</button>{attempts[0] && <button onClick={() => { setResult(attempts[0]); setView("result"); }} className="ml-2 rounded border px-4 py-2">View Last Grade</button>}</div>}</section>}
+    {view === "edit" && quiz && <section className="rounded border p-5"><div className="mb-4 flex gap-4 border-b"><button onClick={() => setTab("details")} className={tab === "details" ? "border-b-2 border-red-600 pb-2 font-semibold" : "pb-2"}>Details</button><button onClick={() => setTab("questions")} className={tab === "questions" ? "border-b-2 border-red-600 pb-2 font-semibold" : "pb-2"}>Questions</button></div>
+      {tab === "details" ? <div className="grid gap-3 sm:grid-cols-2">
+        <label className="sm:col-span-2">Title<input value={quiz.title} onChange={e => setQuiz({ ...quiz, title: e.target.value })} className="mt-1 block w-full rounded border p-2" /></label>
+        <label className="sm:col-span-2">Description<textarea value={quiz.description} onChange={e => setQuiz({ ...quiz, description: e.target.value })} className="mt-1 block w-full rounded border p-2" /></label>
+        <label>Quiz Type<select value={quiz.quizType} onChange={e => setQuiz({ ...quiz, quizType: e.target.value })} className="mt-1 block w-full rounded border p-2">{["Graded Quiz","Practice Quiz","Graded Survey","Ungraded Survey"].map(x => <option key={x}>{x}</option>)}</select></label>
+        <label>Assignment Group<select value={quiz.assignmentGroup} onChange={e => setQuiz({ ...quiz, assignmentGroup: e.target.value })} className="mt-1 block w-full rounded border p-2">{["Quizzes","Exams","Assignments","Project"].map(x => <option key={x}>{x}</option>)}</select></label>
+        <label>Time Limit (minutes)<input type="number" value={quiz.timeLimit} onChange={e => setQuiz({ ...quiz, timeLimit: Number(e.target.value) })} className="mt-1 block w-full rounded border p-2" /></label>
+        <label>How Many Attempts<input type="number" min="1" value={quiz.allowedAttempts} onChange={e => setQuiz({ ...quiz, allowedAttempts: Number(e.target.value) })} className="mt-1 block w-full rounded border p-2" /></label>
+        <label>Show Correct Answers<select value={quiz.showCorrectAnswers} onChange={e => setQuiz({ ...quiz, showCorrectAnswers: e.target.value })} className="mt-1 block w-full rounded border p-2"><option>After the last attempt</option><option>Immediately</option><option>Never</option></select></label>
+        <label>Access Code<input value={quiz.accessCode} onChange={e => setQuiz({ ...quiz, accessCode: e.target.value })} className="mt-1 block w-full rounded border p-2" /></label>
+        <label>Due date<input type="datetime-local" value={quiz.dueDate} onChange={e => setQuiz({ ...quiz, dueDate: e.target.value })} className="mt-1 block w-full rounded border p-2" /></label>
+        <label>Available date<input type="datetime-local" value={quiz.availableDate} onChange={e => setQuiz({ ...quiz, availableDate: e.target.value })} className="mt-1 block w-full rounded border p-2" /></label>
+        <label>Until date<input type="datetime-local" value={quiz.untilDate} onChange={e => setQuiz({ ...quiz, untilDate: e.target.value })} className="mt-1 block w-full rounded border p-2" /></label>
+        {([["shuffleAnswers","Shuffle Answers"],["multipleAttempts","Multiple Attempts"],["oneQuestionAtATime","One Question at a Time"],["webcamRequired","Webcam Required"],["lockQuestionsAfterAnswering","Lock Questions After Answering"]] as const).map(([key,label]) => <label key={key} className="flex items-center gap-2"><input type="checkbox" checked={quiz[key]} onChange={e => setQuiz({ ...quiz, [key]: e.target.checked })} />{label}</label>)}
+        <p className="sm:col-span-2 font-medium">Points: {points}</p>
+      </div> : <div><div className="mb-3 flex justify-between"><h4 className="font-semibold">Questions · {points} points</h4><button onClick={() => setQuiz({ ...quiz, questions: [...quiz.questions, blankQuestion()] })} className="rounded bg-red-600 px-3 py-2 text-white">+ New Question</button></div>
+        {quiz.questions.map((q, index) => <div key={q._id} className="mb-4 rounded border p-4"><div className="mb-2 flex justify-between"><strong>Question {index + 1}</strong><button onClick={() => setQuiz({ ...quiz, questions: quiz.questions.filter(x => x._id !== q._id) })} className="text-sm text-red-700">Remove</button></div>
+          <div className="grid gap-3 sm:grid-cols-2"><label>Question Type<select value={q.type} onChange={e => changeQuestion(q._id, { type: e.target.value as QuizQuestion["type"], choices: e.target.value === "MULTIPLE_CHOICE" ? ["","","",""] : [], correctAnswer: e.target.value === "TRUE_FALSE" ? "true" : "0", acceptableAnswers: [""] })} className="mt-1 block w-full rounded border p-2"><option value="MULTIPLE_CHOICE">Multiple Choice</option><option value="TRUE_FALSE">True/False</option><option value="FILL_BLANK">Fill in a Blank</option></select></label>
+          <label>Points<input type="number" min="0" value={q.points} onChange={e => changeQuestion(q._id, { points: Number(e.target.value) })} className="mt-1 block w-full rounded border p-2" /></label>
+          <label className="sm:col-span-2">Title<input value={q.title} onChange={e => changeQuestion(q._id, { title: e.target.value })} className="mt-1 block w-full rounded border p-2" /></label>
+          <label className="sm:col-span-2">Question<textarea value={q.question} onChange={e => changeQuestion(q._id, { question: e.target.value })} className="mt-1 block w-full rounded border p-2" /></label>
+          {q.type === "MULTIPLE_CHOICE" && <div className="sm:col-span-2"><p className="mb-2">Select the correct choice</p>{(q.choices || []).map((choice, i) => <div key={i} className="mb-2 flex gap-2"><input type="radio" name={q._id} checked={q.correctAnswer === String(i)} onChange={() => changeQuestion(q._id, { correctAnswer: String(i) })} /><input value={choice} onChange={e => { const choices = [...(q.choices || [])]; choices[i] = e.target.value; changeQuestion(q._id, { choices }); }} className="flex-1 rounded border p-2" placeholder={"Choice " + (i + 1)} /><button onClick={() => changeQuestion(q._id, { choices: (q.choices || []).filter((_, n) => n !== i) })} className="text-red-700">Remove</button></div>)}<button onClick={() => changeQuestion(q._id, { choices: [...(q.choices || []), ""] })} className="text-sm text-blue-700">+ Add choice</button></div>}
+          {q.type === "TRUE_FALSE" && <label>Correct answer<select value={q.correctAnswer} onChange={e => changeQuestion(q._id, { correctAnswer: e.target.value })} className="mt-1 block w-full rounded border p-2"><option value="true">True</option><option value="false">False</option></select></label>}
+          {q.type === "FILL_BLANK" && <label className="sm:col-span-2">Acceptable answers (one per line)<textarea value={(q.acceptableAnswers || []).join("\n")} onChange={e => changeQuestion(q._id, { acceptableAnswers: e.target.value.split("\n") })} className="mt-1 block w-full rounded border p-2" /></label>}
+          </div></div>)}</div>}
+      <div className="mt-5 flex justify-end gap-2 border-t pt-4"><button onClick={() => setView("list")} className="rounded border px-4 py-2">Cancel</button><button onClick={() => save(false)} className="rounded border px-4 py-2">Save</button><button onClick={() => save(true)} className="rounded bg-red-600 px-4 py-2 text-white">Save and Publish</button></div>
+    </section>}
+    {(view === "take" || view === "preview") && quiz && <section className="rounded border p-5"><h3 className="mb-2 text-xl font-semibold">{quiz.title}</h3><p className="mb-4 text-sm text-neutral-600">{quiz.timeLimit} minutes · {points} points</p>{quiz.accessCode && !faculty && <label className="mb-4 block">Access Code<input value={accessCode} onChange={e => setAccessCode(e.target.value)} className="mt-1 block rounded border p-2" /></label>}{quiz.questions.map((q, i) => <div key={q._id} className="mb-5 border-b pb-4"><p className="font-semibold">{i + 1}. {q.title} ({q.points} pts)</p><p className="mb-3">{q.question}</p>{q.type === "MULTIPLE_CHOICE" && (q.choices || []).map((choice, n) => <label key={n} className="mb-2 flex gap-2"><input type="radio" name={q._id} checked={answers[q._id] === String(n)} onChange={() => setAnswers({ ...answers, [q._id]: String(n) })} />{choice}</label>)}{q.type === "TRUE_FALSE" && ["true","false"].map(v => <label key={v} className="mr-4"><input type="radio" name={q._id} checked={answers[q._id] === v} onChange={() => setAnswers({ ...answers, [q._id]: v })} /> {v}</label>)}{q.type === "FILL_BLANK" && <input value={answers[q._id] || ""} onChange={e => setAnswers({ ...answers, [q._id]: e.target.value })} className="w-full rounded border p-2" />}</div>)}<div className="flex justify-end gap-2"><button onClick={() => setView(faculty ? "details" : "details")} className="rounded border px-4 py-2">Cancel</button><button onClick={faculty ? () => setView("result") : submit} className="rounded bg-red-600 px-4 py-2 text-white">{faculty ? "Preview Score" : "Submit Quiz"}</button></div></section>}
+    {view === "result" && quiz && result && <section className="rounded border p-5"><h3 className="text-xl font-semibold">Quiz Results</h3><p className="my-3 text-2xl font-bold">{result.score} / {result.pointsPossible}</p>{quiz.questions.map((q,i) => { const a = result.answers.find(x => x.questionId === q._id); return <div key={q._id} className="mb-3 rounded border p-3"><strong>{i + 1}. {q.title}</strong><p className={a?.correct ? "text-green-700" : "text-red-700"}>{a?.correct ? "✓ Correct" : "✗ Incorrect"} · Your answer: {a?.answer || "No answer"}</p></div>; })}<button onClick={() => setView("details")} className="mt-3 rounded border px-4 py-2">Back to Quiz</button></section>}
+  </div>;
 }
