@@ -12,6 +12,7 @@ export type QuizQuestion = {
   question: string;
   points: number;
   choices?: string[];
+  choiceOrder?: number[];
   correctAnswer?: string;
   acceptableAnswers?: string[];
 };
