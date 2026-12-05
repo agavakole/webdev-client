@@ -30,6 +30,7 @@ export type Quiz = {
   allowedAttempts: number;
   showCorrectAnswers: string;
   accessCode: string;
+  requiresAccessCode?: boolean;
   oneQuestionAtATime: boolean;
   webcamRequired: boolean;
   lockQuestionsAfterAnswering: boolean;
