@@ -71,7 +71,7 @@ export const deleteQuiz = async (quizId: string) =>
 export const publishQuiz = async (quizId: string): Promise<Quiz> =>
   (await http.put(`/api/quizzes/${quizId}/publish`)).data;
 
-export const findAttempts = async (quizId: string): Promise<QuizAttempt[]> =>
+export const findAttempts = async (quizId: string): Promise<{ attemptsUsed: number; lastAttempt: QuizAttempt | null }> =>
   (await http.get(`/api/quizzes/${quizId}/attempts`)).data;
 
 export const submitAttempt = async (
