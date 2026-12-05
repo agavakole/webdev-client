@@ -50,6 +50,7 @@ export type QuizAttempt = {
   score: number;
   pointsPossible: number;
   submittedAt: string;
+  showCorrectAnswers?: boolean;
 };
 
 export const findQuizzesForCourse = async (courseId: string): Promise<Quiz[]> =>
