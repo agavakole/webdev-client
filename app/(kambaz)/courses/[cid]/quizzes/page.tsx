@@ -65,6 +65,30 @@ export default function Quizzes() {
       setAnswers({}); setAccessCode(""); setView("take"); setError("");
     } catch { setError("Unable to start quiz."); }
   };
+  const previewSubmit = () => {
+    if (!quiz) return;
+    const graded = quiz.questions.map((question) => {
+      const answer = answers[question._id] || "";
+      let correct = false;
+      if (question.type === "FILL_BLANK") {
+        correct = (question.acceptableAnswers || []).some((item) => item.trim().toLowerCase() === answer.trim().toLowerCase());
+      } else {
+        correct = answer === String(question.correctAnswer);
+      }
+      return { questionId: question._id, answer, correct, pointsEarned: correct ? Number(question.points || 0) : 0 };
+    });
+    setResult({
+      _id: "preview",
+      quiz: quiz._id,
+      student: currentUser?._id || "",
+      answers: graded,
+      score: graded.reduce((sum, item) => sum + item.pointsEarned, 0),
+      pointsPossible: points,
+      submittedAt: new Date().toISOString(),
+    });
+    setView("result");
+  };
+
   const submit = async () => {
     if (!quiz) return;
     try {
@@ -118,7 +142,7 @@ export default function Quizzes() {
           </div></div>)}</div>}
       <div className="mt-5 flex justify-end gap-2 border-t pt-4"><button onClick={() => setView("list")} className="rounded border px-4 py-2">Cancel</button><button onClick={() => save(false)} className="rounded border px-4 py-2">Save</button><button onClick={() => save(true)} className="rounded bg-red-600 px-4 py-2 text-white">Save and Publish</button></div>
     </section>}
-    {(view === "take" || view === "preview") && quiz && <section className="rounded border p-5"><h3 className="mb-2 text-xl font-semibold">{quiz.title}</h3><p className="mb-4 text-sm text-neutral-600">{quiz.timeLimit} minutes · {points} points</p>{quiz.accessCode && !faculty && <label className="mb-4 block">Access Code<input value={accessCode} onChange={e => setAccessCode(e.target.value)} className="mt-1 block rounded border p-2" /></label>}{quiz.questions.map((q, i) => <div key={q._id} className="mb-5 border-b pb-4"><p className="font-semibold">{i + 1}. {q.title} ({q.points} pts)</p><p className="mb-3">{q.question}</p>{q.type === "MULTIPLE_CHOICE" && (q.choices || []).map((choice, n) => <label key={n} className="mb-2 flex gap-2"><input type="radio" name={q._id} checked={answers[q._id] === String(n)} onChange={() => setAnswers({ ...answers, [q._id]: String(n) })} />{choice}</label>)}{q.type === "TRUE_FALSE" && ["true","false"].map(v => <label key={v} className="mr-4"><input type="radio" name={q._id} checked={answers[q._id] === v} onChange={() => setAnswers({ ...answers, [q._id]: v })} /> {v}</label>)}{q.type === "FILL_BLANK" && <input value={answers[q._id] || ""} onChange={e => setAnswers({ ...answers, [q._id]: e.target.value })} className="w-full rounded border p-2" />}</div>)}<div className="flex justify-end gap-2"><button onClick={() => setView(faculty ? "details" : "details")} className="rounded border px-4 py-2">Cancel</button><button onClick={faculty ? () => setView("result") : submit} className="rounded bg-red-600 px-4 py-2 text-white">{faculty ? "Preview Score" : "Submit Quiz"}</button></div></section>}
+    {(view === "take" || view === "preview") && quiz && <section className="rounded border p-5"><h3 className="mb-2 text-xl font-semibold">{quiz.title}</h3><p className="mb-4 text-sm text-neutral-600">{quiz.timeLimit} minutes · {points} points</p>{quiz.requiresAccessCode && !faculty && <label className="mb-4 block">Access Code<input value={accessCode} onChange={e => setAccessCode(e.target.value)} className="mt-1 block rounded border p-2" /></label>}{quiz.questions.map((q, i) => <div key={q._id} className="mb-5 border-b pb-4"><p className="font-semibold">{i + 1}. {q.title} ({q.points} pts)</p><p className="mb-3">{q.question}</p>{q.type === "MULTIPLE_CHOICE" && (q.choices || []).map((choice, n) => <label key={n} className="mb-2 flex gap-2"><input type="radio" name={q._id} checked={answers[q._id] === String(n)} onChange={() => setAnswers({ ...answers, [q._id]: String(n) })} />{choice}</label>)}{q.type === "TRUE_FALSE" && ["true","false"].map(v => <label key={v} className="mr-4"><input type="radio" name={q._id} checked={answers[q._id] === v} onChange={() => setAnswers({ ...answers, [q._id]: v })} /> {v}</label>)}{q.type === "FILL_BLANK" && <input value={answers[q._id] || ""} onChange={e => setAnswers({ ...answers, [q._id]: e.target.value })} className="w-full rounded border p-2" />}</div>)}<div className="flex justify-end gap-2"><button onClick={() => setView(faculty ? "details" : "details")} className="rounded border px-4 py-2">Cancel</button><button onClick={faculty ? previewSubmit : submit} className="rounded bg-red-600 px-4 py-2 text-white">{faculty ? "Preview Score" : "Submit Quiz"}</button></div></section>}
     {view === "result" && quiz && result && <section className="rounded border p-5"><h3 className="text-xl font-semibold">Quiz Results</h3><p className="my-3 text-2xl font-bold">{result.score} / {result.pointsPossible}</p>{quiz.questions.map((q,i) => { const a = result.answers.find(x => x.questionId === q._id); return <div key={q._id} className="mb-3 rounded border p-3"><strong>{i + 1}. {q.title}</strong><p className={a?.correct ? "text-green-700" : "text-red-700"}>{a?.correct ? "✓ Correct" : "✗ Incorrect"} · Your answer: {a?.answer || "No answer"}</p></div>; })}<button onClick={() => setView("details")} className="mt-3 rounded border px-4 py-2">Back to Quiz</button></section>}
   </div>;
 }
