@@ -46,7 +46,7 @@ export type QuizAttempt = {
   _id: string;
   quiz: string;
   student: string;
-  answers: { questionId: string; answer: string; correct: boolean; pointsEarned: number }[];
+  answers: { questionId: string; answer: string; correct?: boolean; pointsEarned?: number }[];
   score: number;
   pointsPossible: number;
   submittedAt: string;
