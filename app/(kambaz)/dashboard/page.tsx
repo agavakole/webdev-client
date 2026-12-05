@@ -9,6 +9,7 @@ import {
 } from "../store/coursesStore";
 import { useAccountContext } from "../account/AccountContext";
 import * as client from "../courses/client";
+import * as enrollmentClient from "../courses/enrollments/client";
 
 export default function Dashboard() {
   const courses = useCoursesStore((state) => state.courses);
@@ -19,6 +20,7 @@ export default function Dashboard() {
   const { currentUser } = useAccountContext();
 
   const [course, setCourse] = useState<Course>(emptyCourse);
+  const [availableCourses, setAvailableCourses] = useState<Course[]>([]);
 
   useEffect(() => {
     const loadCourses = async () => {
@@ -30,6 +32,9 @@ export default function Dashboard() {
       try {
         const enrolledCourses = await client.findMyCourses();
         setCourses(enrolledCourses);
+        if (currentUser.role === "STUDENT") {
+          setAvailableCourses(await client.fetchAllCourses());
+        }
       } catch {
         setCourses([]);
       }
@@ -37,6 +42,12 @@ export default function Dashboard() {
 
     loadCourses();
   }, [currentUser, setCourses]);
+
+  const onEnroll = async (courseId: string) => {
+    await enrollmentClient.enrollIntoCourse(courseId);
+    const enrolledCourses = await client.findMyCourses();
+    setCourses(enrolledCourses);
+  };
 
   const onAddCourse = async () => {
     const newCourse = await client.createCourse(course);
@@ -120,7 +131,7 @@ export default function Dashboard() {
       <hr />
 
       <h2 id="wd-dashboard-published">
-        Published Courses ({courses.length})
+        {currentUser?.role === "FACULTY" ? "My Courses" : "Enrolled Courses"} ({courses.length})
       </h2>
       <hr />
 
