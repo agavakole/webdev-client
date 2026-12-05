@@ -13,6 +13,7 @@ export default function Signup() {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [verifyPassword, setVerifyPassword] = useState("");
+  const [role, setRole] = useState<"STUDENT" | "FACULTY">("STUDENT");
   const [error, setError] = useState("");
 
   const signup = async () => {
@@ -27,7 +28,7 @@ export default function Signup() {
     }
 
     try {
-      const newUser = await signupRequest({ username, password });
+      const newUser = await signupRequest({ username, password, role });
       setCurrentUser(newUser);
       router.push("/account/profile");
     } catch (error) {
@@ -53,6 +54,13 @@ export default function Signup() {
         type="password"
         className="wd-password mb-2 w-full rounded border border-neutral-300 px-3 py-1.5"
       />
+
+      <label className="mb-2 block text-sm">Account type
+        <select value={role} onChange={(e) => setRole(e.target.value as "STUDENT" | "FACULTY")} className="mt-1 w-full rounded border border-neutral-300 px-3 py-1.5">
+          <option value="STUDENT">Student</option>
+          <option value="FACULTY">Faculty</option>
+        </select>
+      </label>
 
       <input
         value={verifyPassword}
