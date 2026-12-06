@@ -51,7 +51,7 @@ export default function Labs() {
         Server GitHub repository
       </a>
       <br />
-      <a href="https://webdev-server-eo9b.onrender.com" id="wd-server-render">
+      <a href="https://webdev-server-ch6-vs8m.onrender.com" id="wd-server-render">
         Render API root
       </a>
     </div>
