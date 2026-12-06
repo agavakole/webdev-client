@@ -8,6 +8,7 @@ import Breadcrumb from "./Breadcrumb";
 import { useCoursesStore } from "../../store/coursesStore";
 import { useEnrollmentsStore } from "../../store/enrollmentsStore";
 import { useAccountContext } from "../../account/AccountContext";
+import * as client from "../client";
 
 export default function CoursesLayout({
   children,
@@ -20,7 +21,9 @@ export default function CoursesLayout({
   const courseId = typeof cid === "string" ? cid : "";
 
   const courses = useCoursesStore((state) => state.courses);
+  const setCourses = useCoursesStore((state) => state.setCourses);
   const enrollments = useEnrollmentsStore((state) => state.enrollments);
+  const setEnrollments = useEnrollmentsStore((state) => state.setEnrollments);
   const { currentUser } = useAccountContext();
 
   const course = courses.find((c) => c._id === courseId);
@@ -31,14 +34,46 @@ export default function CoursesLayout({
   );
 
   const [showCourseNav, setShowCourseNav] = useState(true);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    if (!currentUser || !isEnrolled) {
+    const loadCourseAccess = async () => {
+      if (!currentUser) {
+        setCourses([]);
+        setEnrollments([]);
+        setLoading(false);
+        router.replace("/dashboard");
+        return;
+      }
+
+      try {
+        const enrolledCourses = await client.findMyCourses();
+        setCourses(enrolledCourses);
+        setEnrollments(
+          enrolledCourses.map((item) => ({
+            _id: `${currentUser._id}-${item._id}`,
+            user: currentUser._id,
+            course: item._id,
+          }))
+        );
+      } catch {
+        setCourses([]);
+        setEnrollments([]);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    loadCourseAccess();
+  }, [currentUser, router, setCourses, setEnrollments]);
+
+  useEffect(() => {
+    if (!loading && (!currentUser || !isEnrolled)) {
       router.replace("/dashboard");
     }
-  }, [currentUser, isEnrolled, router]);
+  }, [currentUser, isEnrolled, loading, router]);
 
-  if (!currentUser || !isEnrolled) {
+  if (loading || !currentUser || !isEnrolled) {
     return null;
   }
 
