@@ -13,7 +13,7 @@ export default function ProjectInformation() {
         <h2 className="mb-3 text-xl font-semibold">Project Repositories</h2>
         <ul className="list-disc space-y-2 pl-6">
           <li><a className="text-blue-700 underline" href="https://github.com/agavakole/webdev-client/tree/final-project" target="_blank" rel="noreferrer">Front-end GitHub repository</a></li>
-          <li><a className="text-blue-700 underline" href="https://github.com/agavakole/webdev-server/tree/final-project" target="_blank" rel="noreferrer">Server GitHub repository</a></li>
+          <li><a className="text-blue-700 underline" href="https://github.com/agavakole/webdev-server/tree/final-project-mongo" target="_blank" rel="noreferrer">Server GitHub repository</a></li>
         </ul>
         <Link href="/" className="mt-8 inline-block text-blue-700 underline">Back to landing page</Link>
       </div>
