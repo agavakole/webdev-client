@@ -50,7 +50,7 @@ export default function CoursesLayout({
         const enrolledCourses = await client.findMyCourses();
         setCourses(enrolledCourses);
         setEnrollments(
-          enrolledCourses.map((item) => ({
+          enrolledCourses.map((item: { _id: string }) => ({
             _id: `${currentUser._id}-${item._id}`,
             user: currentUser._id,
             course: item._id,
