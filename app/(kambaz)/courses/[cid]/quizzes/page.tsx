@@ -1,5 +1,7 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
+import { EditorContent, useEditor } from "@tiptap/react";
+import StarterKit from "@tiptap/starter-kit";
 import { useParams } from "next/navigation";
 import { useAccountContext } from "../../../account/AccountContext";
 import * as api from "../../../courses/quizzes/client";
@@ -9,23 +11,35 @@ const blankQuestion = (): QuizQuestion => ({ _id: crypto.randomUUID(), type: "MU
 const dateText = (value: string) => value ? new Date(value).toLocaleString() : "Not set";
 
 function RichTextEditor({ value, onChange, label }: { value: string; onChange: (value: string) => void; label: string }) {
-  const editorRef = useRef<HTMLDivElement>(null);
+  const editor = useEditor({
+    extensions: [StarterKit],
+    content: value || "",
+    immediatelyRender: false,
+    onUpdate: ({ editor }) => onChange(editor.getHTML()),
+  });
+
   useEffect(() => {
-    if (editorRef.current && editorRef.current.innerHTML !== value) editorRef.current.innerHTML = value || "";
-  }, [value]);
-  const format = (command: string) => {
-    editorRef.current?.focus();
-    document.execCommand(command, false);
-    if (editorRef.current) onChange(editorRef.current.innerHTML);
-  };
+    if (editor && editor.getHTML() !== (value || "")) {
+      editor.commands.setContent(value || "", { emitUpdate: false });
+    }
+  }, [editor, value]);
+
+  if (!editor) return <div className="min-h-24 rounded border p-3 text-sm text-neutral-500">Loading editor...</div>;
+
   return <div className="rounded border">
-    <div className="flex gap-1 border-b bg-neutral-50 p-1">
-      <button type="button" onClick={() => format("bold")} className="rounded border px-2 py-1 font-bold">B</button>
-      <button type="button" onClick={() => format("italic")} className="rounded border px-2 py-1 italic">I</button>
-      <button type="button" onClick={() => format("underline")} className="rounded border px-2 py-1 underline">U</button>
+    <div className="flex flex-wrap gap-1 border-b bg-neutral-50 p-2">
+      <button type="button" onClick={() => editor.chain().focus().toggleBold().run()} className={editor.isActive("bold") ? "rounded border bg-blue-100 px-2 py-1 font-bold" : "rounded border px-2 py-1 font-bold"}>B</button>
+      <button type="button" onClick={() => editor.chain().focus().toggleItalic().run()} className={editor.isActive("italic") ? "rounded border bg-blue-100 px-2 py-1 italic" : "rounded border px-2 py-1 italic"}>I</button>
+      <button type="button" onClick={() => editor.chain().focus().toggleUnderline().run()} className={editor.isActive("underline") ? "rounded border bg-blue-100 px-2 py-1 underline" : "rounded border px-2 py-1 underline"}>U</button>
+      <button type="button" onClick={() => editor.chain().focus().toggleStrike().run()} className="rounded border px-2 py-1 line-through">S</button>
+      <button type="button" onClick={() => editor.chain().focus().toggleBulletList().run()} className="rounded border px-2 py-1">• List</button>
+      <button type="button" onClick={() => editor.chain().focus().toggleOrderedList().run()} className="rounded border px-2 py-1">1. List</button>
+      <button type="button" onClick={() => editor.chain().focus().toggleBlockquote().run()} className="rounded border px-2 py-1">Quote</button>
+      <button type="button" onClick={() => editor.chain().focus().undo().run()} disabled={!editor.can().undo()} className="rounded border px-2 py-1 disabled:opacity-40">Undo</button>
+      <button type="button" onClick={() => editor.chain().focus().redo().run()} disabled={!editor.can().redo()} className="rounded border px-2 py-1 disabled:opacity-40">Redo</button>
       <span className="self-center text-xs text-neutral-500">{label}</span>
     </div>
-    <div ref={editorRef} contentEditable suppressContentEditableWarning onInput={e => onChange(e.currentTarget.innerHTML)} className="min-h-24 p-3 outline-none" />
+    <EditorContent editor={editor} className="min-h-24 p-3 [&_.tiptap]:min-h-24 [&_.tiptap]:outline-none [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:list-decimal [&_ol]:pl-6 [&_blockquote]:border-l-4 [&_blockquote]:pl-3" />
   </div>;
 }
 
