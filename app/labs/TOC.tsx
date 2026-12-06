@@ -41,13 +41,19 @@ const LINKS = [
     match: (p: string) => p.startsWith("/labs/lab5"),
   },
   {
-    href: "https://github.com/agavakole/webdev-client/tree/a5",
+    href: "/labs/lab6",
+    id: "wd-toc-lab6-link",
+    label: "Lab 6",
+    match: (p: string) => p.startsWith("/labs/lab6"),
+  },
+  {
+    href: "https://github.com/agavakole/webdev-client/tree/a6",
     id: "wd-github",
     label: "Client GitHub",
     match: () => false,
   },
   {
-    href: "https://github.com/agavakole/webdev-server/tree/a5",
+    href: "https://github.com/agavakole/webdev-server/tree/a6",
     id: "wd-server-github",
     label: "Server GitHub",
     match: () => false,
