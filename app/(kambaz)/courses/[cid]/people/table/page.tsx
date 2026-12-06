@@ -94,6 +94,7 @@ export default function PeopleTable() {
         <input
           className="rounded border border-neutral-300 px-3 py-2"
           placeholder="Username"
+          required={!person._id}
           value={person.username}
           onChange={(event) => setPerson({ ...person, username: event.target.value })}
         />
