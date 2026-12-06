@@ -43,7 +43,7 @@ export default function Users() {
 
     try {
       if (user._id) {
-        const updated = await client.updateUser(user);
+        const updates = { ...user };\n        if (!updates.password) {\n          delete updates.password;\n        }\n        const updated = await client.updateUser(updates);
         setUsers(users.map((item) => item._id === updated._id ? updated : item));
       } else {
         const created = await client.createUser(user);
@@ -176,7 +176,7 @@ export default function Users() {
                 <td className="p-2">{item.role}</td>
                 <td className="p-2">
                   <div className="flex gap-3">
-                    <button type="button" className="text-blue-600" onClick={() => setUser(item)}>
+                    <button type="button" className="text-blue-600" onClick={() => setUser({ ...emptyUser, ...item, password: "" })}>
                       Edit
                     </button>
                     <button type="button" className="text-red-600" onClick={() => removeUser(item._id)}>
