@@ -43,7 +43,20 @@ export default function Users() {
 
     try {
       if (user._id) {
-        const updates = { ...user };\n        if (!updates.password) {\n          delete updates.password;\n        }\n        const updated = await client.updateUser(updates);
+        const updates = { ...user };
+        const updateData = updates.password ? updates : {
+          _id: updates._id,
+          username: updates.username,
+          firstName: updates.firstName,
+          lastName: updates.lastName,
+          email: updates.email,
+          role: updates.role,
+          loginId: updates.loginId,
+          section: updates.section,
+          lastActivity: updates.lastActivity,
+          totalActivity: updates.totalActivity,
+        };
+        const updated = await client.updateUser(updateData);
         setUsers(users.map((item) => item._id === updated._id ? updated : item));
       } else {
         const created = await client.createUser(user);
