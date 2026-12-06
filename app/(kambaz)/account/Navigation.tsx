@@ -7,7 +7,7 @@ import { useAccountContext } from "./AccountContext";
 export default function AccountNavigation() {
   const { currentUser } = useAccountContext();
 
-  const links = currentUser ? ["profile"] : ["signin", "signup"];
+  const links = currentUser\n    ? currentUser.role === "ADMIN"\n      ? ["profile", "users"]\n      : ["profile"]\n    : ["signin", "signup"];
 
   return (
     <div id="wd-account-navigation" className="wd list-group text-sm">
@@ -21,7 +21,7 @@ export default function AccountNavigation() {
             ? "Signin"
             : link === "signup"
               ? "Signup"
-              : "Profile"}
+              : link === "users"\n              ? "Users"\n              : "Profile"}
         </Link>
       ))}
     </div>
