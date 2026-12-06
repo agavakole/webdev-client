@@ -150,7 +150,7 @@ export default function Users() {
       <div className="mb-4 flex flex-wrap gap-2">
         <input
           className="rounded border border-neutral-300 px-3 py-2"
-          placeholder="Search first or last name"
+          placeholder="Search last name"
           value={name}
           onChange={(event) => setName(event.target.value)}
         />
