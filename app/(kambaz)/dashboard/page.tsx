@@ -15,17 +15,31 @@ import * as enrollmentClient from "../courses/enrollments/client";
 export default function Dashboard() {
   const courses = useCoursesStore((state) => state.courses);
   const setCourses = useCoursesStore((state) => state.setCourses);
-  const addCourse = useCoursesStore((state) => state.addCourse);
-  const deleteCourse = useCoursesStore((state) => state.deleteCourse);
   const updateCourse = useCoursesStore((state) => state.updateCourse);
   const setEnrollments = useEnrollmentsStore((state) => state.setEnrollments);
-  const enroll = useEnrollmentsStore((state) => state.enroll);
-  const unenroll = useEnrollmentsStore((state) => state.unenroll);
   const { currentUser } = useAccountContext();
 
   const [course, setCourse] = useState<Course>({ ...emptyCourse });
   const [allCourses, setAllCourses] = useState<Course[]>([]);
   const [error, setError] = useState("");
+
+  const reloadEnrolledCourses = async () => {
+    if (!currentUser) {
+      setCourses([]);
+      setEnrollments([]);
+      return;
+    }
+
+    const enrolledCourses = await client.findMyCourses();
+    setCourses(enrolledCourses);
+    setEnrollments(
+      enrolledCourses.map((item: Course) => ({
+        _id: `${currentUser._id}-${item._id}`,
+        user: currentUser._id,
+        course: item._id,
+      }))
+    );
+  };
 
   useEffect(() => {
     const loadCourses = async () => {
@@ -62,12 +76,8 @@ export default function Dashboard() {
   const onAddCourse = async () => {
     try {
       const newCourse = await client.createCourse(course);
-      addCourse(newCourse);
       setAllCourses([...allCourses, newCourse]);
-
-      if (currentUser) {
-        enroll(currentUser._id, newCourse._id);
-      }
+      await reloadEnrolledCourses();
 
       setCourse({ ...emptyCourse });
       setError("");
@@ -79,12 +89,8 @@ export default function Dashboard() {
   const onDeleteCourse = async (courseId: string) => {
     try {
       await client.deleteCourse(courseId);
-      deleteCourse(courseId);
       setAllCourses(allCourses.filter((item) => item._id !== courseId));
-
-      if (currentUser) {
-        unenroll(currentUser._id, courseId);
-      }
+      await reloadEnrolledCourses();
     } catch {
       setError("Unable to delete course.");
     }
@@ -110,12 +116,7 @@ export default function Dashboard() {
 
     try {
       await enrollmentClient.enrollIntoCourse(currentUser._id, courseId);
-      const selectedCourse = allCourses.find((item) => item._id === courseId);
-
-      if (selectedCourse) {
-        addCourse(selectedCourse);
-        enroll(currentUser._id, courseId);
-      }
+      await reloadEnrolledCourses();
     } catch {
       setError("Unable to enroll in this course.");
     }
@@ -128,8 +129,7 @@ export default function Dashboard() {
 
     try {
       await enrollmentClient.unenrollFromCourse(currentUser._id, courseId);
-      deleteCourse(courseId);
-      unenroll(currentUser._id, courseId);
+      await reloadEnrolledCourses();
     } catch {
       setError("Unable to unenroll from this course.");
     }
