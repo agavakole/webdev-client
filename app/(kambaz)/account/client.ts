@@ -15,7 +15,7 @@ export const signup = async (user: { username: string; password: string }) => {
   return response.data;
 };
 
-export const updateUser = async (user: { _id: string }) => {
+export const updateUser = async (user: { _id: string; [key: string]: unknown }) => {
   const response = await axiosWithCredentials.put(`${USERS_API}/${user._id}`, user);
   return response.data;
 };
