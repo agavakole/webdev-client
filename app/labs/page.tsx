@@ -33,16 +33,21 @@ export default function Labs() {
           </Link>
         </li>
         <li>
+          <Link href="/labs/lab6" id="wd-lab6-link">
+            Lab 6: MongoDB and Mongoose
+          </Link>
+        </li>
+        <li>
           <Link href="/" id="wd-kambaz-link">
             Kambaz
           </Link>
         </li>
       </ul>
-      <a href="https://github.com/agavakole/webdev-client/tree/a5" id="wd-github">
+      <a href="https://github.com/agavakole/webdev-client/tree/ch6" id="wd-github">
         Client GitHub repository
       </a>
       <br />
-      <a href="https://github.com/agavakole/webdev-server/tree/a5" id="wd-server-github">
+      <a href="https://github.com/agavakole/webdev-server/tree/ch6" id="wd-server-github">
         Server GitHub repository
       </a>
       <br />
