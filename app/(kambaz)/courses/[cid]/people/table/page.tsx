@@ -31,7 +31,20 @@ export default function PeopleTable() {
 
     try {
       if (person._id) {
-        const updated = await client.updatePerson(person);
+        const updates = { ...person };
+        const updateData = updates.password ? updates : {
+          _id: updates._id,
+          username: updates.username,
+          firstName: updates.firstName,
+          lastName: updates.lastName,
+          email: updates.email,
+          role: updates.role,
+          loginId: updates.loginId,
+          section: updates.section,
+          lastActivity: updates.lastActivity,
+          totalActivity: updates.totalActivity,
+        };
+        const updated = await client.updatePerson(updateData);
         setUsers(users.map((user) => user._id === updated._id ? updated : user));
       } else {
         const created = await client.createPerson(cid, person);
@@ -45,7 +58,7 @@ export default function PeopleTable() {
   };
 
   const editPerson = (user: User) => {
-    setPerson(user);
+    setPerson({ ...emptyUser, ...user, password: "" });
   };
 
   const removePerson = async (userId: string) => {
@@ -88,7 +101,8 @@ export default function PeopleTable() {
           type="password"
           className="rounded border border-neutral-300 px-3 py-2"
           placeholder="Password"
-          value={person.password}
+          value={person.password || ""}
+          required={!person._id}
           onChange={(event) => setPerson({ ...person, password: event.target.value })}
         />
         <input
