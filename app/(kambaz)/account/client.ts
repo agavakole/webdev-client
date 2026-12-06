@@ -29,3 +29,23 @@ export const signout = async () => {
   const response = await axiosWithCredentials.post(`${USERS_API}/signout`);
   return response.data;
 };
+
+export const findUsers = async (filters: { role?: string; name?: string } = {}) => {
+  const response = await axiosWithCredentials.get(USERS_API, { params: filters });
+  return response.data;
+};
+
+export const findUserById = async (userId: string) => {
+  const response = await axiosWithCredentials.get(`${USERS_API}/${userId}`);
+  return response.data;
+};
+
+export const createUser = async (user: unknown) => {
+  const response = await axiosWithCredentials.post(USERS_API, user);
+  return response.data;
+};
+
+export const deleteUser = async (userId: string) => {
+  const response = await axiosWithCredentials.delete(`${USERS_API}/${userId}`);
+  return response.data;
+};
